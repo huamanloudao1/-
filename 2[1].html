@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>转底炉车间培训记录管理系统</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+:root {
+  --primary: #1a73e8; --primary-dark: #1557b0; --primary-light: #e8f0fe;
+  --danger: #d93025; --danger-light: #fce8e6;
+  --success: #188038; --success-light: #e6f4ea;
+  --warning: #e37400; --warning-light: #fef7e0;
+  --bg: #f2f4f7; --card-bg: #ffffff;
+  --text: #202124; --text-secondary: #5f6368; --text-light: #80868b;
+  --border: #dadce0;
+  --shadow: 0 1px 3px rgba(0,0,0,0.1); --shadow-hover: 0 4px 16px rgba(0,0,0,0.12);
+  --radius: 12px; --radius-sm: 8px; --transition: 0.2s ease;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Helvetica Neue",sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:80px;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* Header */
+.header{
+  background:linear-gradient(135deg,#1a56db 0%,#1a73e8 100%);color:#fff;
+  padding:0 16px;height:56px;display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(26,115,232,0.3);
+}
+.header h1{font-size:18px;font-weight:600;letter-spacing:0.5px;}
+.header-status{
+  display:flex;align-items:center;gap:6px;font-size:12px;
+  background:rgba(255,255,255,0.18);padding:4px 12px;border-radius:12px;cursor:pointer;
+  border:none;color:#fff;font-family:inherit;
+}
+.header-status .dot{width:8px;height:8px;border-radius:50%;background:#4caf50;}
+.header-status .dot.offline{background:#ff9800;}
+
+/* Phase Tabs */
+.phase-tabs-container{
+  background:#fff;border-bottom:1px solid var(--border);
+  position:sticky;top:56px;z-index:98;
+  padding:8px 0;display:flex;align-items:center;
+}
+.phase-tabs{
+  display:flex;gap:6px;overflow-x:auto;padding:0 16px;
+  scrollbar-width:none;-ms-overflow-style:none;flex:1;
+}
+.phase-tabs::-webkit-scrollbar{display:none;}
+.phase-tab{
+  flex-shrink:0;padding:7px 16px;border-radius:20px;font-size:14px;
+  border:1.5px solid var(--border);background:#fff;color:var(--text-secondary);
+  cursor:pointer;transition:var(--transition);font-family:inherit;
+  white-space:nowrap;
+}
+.phase-tab:hover{background:var(--primary-light);border-color:var(--primary);}
+.phase-tab.active{
+  background:var(--primary);color:#fff;border-color:var(--primary);font-weight:600;
+}
+.phase-tab-mgr{
+  flex-shrink:0;width:36px;height:36px;border-radius:50%;
+  border:1.5px dashed var(--border);background:#fff;
+  font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  margin-right:16px;color:var(--text-light);transition:var(--transition);
+}
+.phase-tab-mgr:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-light);}
+
+/* Search */
+.search-container{
+  padding:12px 16px;background:#fff;border-bottom:1px solid var(--border);
+  position:sticky;top:104px;z-index:97;
+}
+.search-box{
+  display:flex;align-items:center;background:var(--bg);
+  border-radius:24px;padding:0 16px;height:44px;border:2px solid transparent;transition:var(--transition);
+}
+.search-box:focus-within{border-color:var(--primary);background:#fff;box-shadow:0 0 0 4px rgba(26,115,232,0.08);}
+.search-box .search-icon{color:var(--text-light);margin-right:10px;font-size:18px;flex-shrink:0;}
+.search-box input{
+  flex:1;border:none;background:transparent;font-size:15px;outline:none;color:var(--text);font-family:inherit;
+}
+.search-box input::placeholder{color:var(--text-light);}
+.search-clear{background:none;border:none;color:var(--text-light);cursor:pointer;font-size:18px;display:none;padding:4px;}
+.search-box.has-value .search-clear{display:block;}
+
+/* Stats */
+.stats-bar{padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap;}
+.stat-chip{
+  background:#fff;border:1px solid var(--border);border-radius:20px;
+  padding:6px 14px;font-size:13px;color:var(--text-secondary);
+  display:flex;align-items:center;gap:6px;box-shadow:0 1px 2px rgba(0,0,0,0.04);
+}
+.stat-chip .stat-num{font-weight:700;color:var(--primary);font-size:16px;}
+
+/* Content */
+.content{padding:8px 16px;}
+.record-list{display:flex;flex-direction:column;gap:12px;}
+
+/* Card */
+.record-card{
+  background:var(--card-bg);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:16px;cursor:pointer;transition:var(--transition);
+  border-left:4px solid var(--primary);position:relative;overflow:hidden;
+}
+.record-card:hover{box-shadow:var(--shadow-hover);transform:translateY(-1px);}
+.record-card:active{transform:scale(0.985);}
+.record-card .card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+.record-card .subject{font-size:16px;font-weight:600;color:var(--text);flex:1;margin-right:12px;}
+.record-card .score-badge{
+  padding:4px 12px;border-radius:16px;font-size:15px;font-weight:700;white-space:nowrap;
+  background:var(--primary-light);color:var(--primary);
+}
+.record-card .score-badge.pass{background:var(--success-light);color:var(--success);}
+.record-card .score-badge.fail{background:var(--danger-light);color:var(--danger);}
+.record-card .score-badge.na{background:#f0f0f0;color:#999;}
+.record-card .card-meta{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--text-secondary);}
+.record-card .meta-item{display:flex;align-items:center;gap:4px;}
+.record-card .card-photos{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;}
+.record-card .thumb{width:56px;height:56px;border-radius:6px;object-fit:cover;border:2px solid var(--border);background:var(--bg);}
+
+/* Empty */
+.empty-state{text-align:center;padding:60px 20px;color:var(--text-light);}
+.empty-state .empty-icon{font-size:64px;margin-bottom:16px;}
+.empty-state h3{font-size:18px;color:var(--text-secondary);margin-bottom:8px;}
+.empty-state p{font-size:14px;margin-bottom:20px;}
+
+/* FAB */
+.fab{
+  position:fixed;bottom:90px;right:20px;width:56px;height:56px;border-radius:50%;
+  background:var(--primary);color:#fff;border:none;font-size:28px;cursor:pointer;
+  box-shadow:0 4px 16px rgba(26,115,232,0.4);z-index:50;
+  display:flex;align-items:center;justify-content:center;transition:var(--transition);
+}
+.fab:hover{background:var(--primary-dark);transform:scale(1.05);}
+.fab:active{transform:scale(0.92);}
+
+/* Bottom Nav */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;height:64px;background:#fff;
+  display:flex;border-top:1px solid var(--border);z-index:100;
+  box-shadow:0 -2px 8px rgba(0,0,0,0.05);
+}
+.nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:none;border:none;cursor:pointer;color:var(--text-light);font-size:12px;gap:4px;
+  transition:var(--transition);font-family:inherit;
+}
+.nav-item .nav-icon{font-size:22px;}
+.nav-item.active{color:var(--primary);}
+
+/* Modal */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:200;display:none;
+  align-items:flex-end;justify-content:center;
+}
+.modal-overlay.show{display:flex;}
+.modal-overlay.detail-modal{ align-items:center; }
+
+.modal-content{
+  background:#fff;border-radius:16px 16px 0 0;width:100%;max-width:640px;
+  max-height:92vh;display:flex;flex-direction:column;animation:slideUp 0.28s ease;
+}
+@keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+
+.modal-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 20px;border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.modal-header h2{font-size:18px;font-weight:600;}
+.modal-close{
+  background:none;border:none;font-size:22px;color:var(--text-light);cursor:pointer;
+  width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;
+  transition:var(--transition);
+}
+.modal-close:hover{background:var(--bg);}
+
+.modal-body{flex:1;overflow-y:auto;padding:20px;-webkit-overflow-scrolling:touch;}
+.modal-footer{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:12px;flex-shrink:0;}
+
+/* Form */
+.form-group{margin-bottom:20px;}
+.form-group label{display:block;font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px;}
+.form-group label .required{color:var(--danger);}
+.form-group input,.form-group select{
+  width:100%;height:44px;border:2px solid var(--border);border-radius:var(--radius-sm);
+  padding:0 14px;font-size:15px;color:var(--text);background:#fff;transition:var(--transition);font-family:inherit;
+}
+.form-group input:focus,.form-group select:focus{
+  border-color:var(--primary);outline:none;box-shadow:0 0 0 4px rgba(26,115,232,0.08);
+}
+
+/* Photo */
+.photo-upload-area{
+  border:2px dashed var(--border);border-radius:var(--radius-sm);padding:16px;
+  text-align:center;cursor:pointer;transition:var(--transition);background:#fafbfc;
+}
+.photo-upload-area:hover{border-color:var(--primary);background:var(--primary-light);}
+.photo-upload-area .upload-icon{font-size:32px;color:var(--text-light);margin-bottom:4px;}
+.photo-upload-area .upload-text{font-size:13px;color:var(--text-light);}
+.photo-upload-area input[type="file"]{display:none;}
+.photo-preview-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.photo-preview-item{
+  position:relative;width:72px;height:72px;border-radius:8px;overflow:hidden;border:2px solid var(--border);
+}
+.photo-preview-item img{width:100%;height:100%;object-fit:cover;display:block;}
+.photo-preview-item .remove-photo{
+  position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;
+  background:rgba(0,0,0,0.55);color:#fff;border:none;font-size:13px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* Score */
+.score-module{
+  background:#fafbfc;border-radius:var(--radius-sm);padding:16px;
+  margin-bottom:16px;border:1px solid var(--border);
+}
+.score-module .module-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.score-module .module-title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;}
+.score-module .module-max{
+  font-size:13px;color:var(--text-light);background:#fff;
+  padding:3px 10px;border-radius:10px;border:1px solid var(--border);
+}
+.score-module .score-input-row{display:flex;align-items:center;gap:10px;}
+.score-module .score-input-row input{width:100px;height:42px;text-align:center;font-size:20px;font-weight:700;}
+
+/* Total Score */
+.total-score-box{
+  background:linear-gradient(135deg,#1a56db 0%,#1a73e8 100%);color:#fff;
+  border-radius:var(--radius-sm);padding:16px 20px;text-align:center;margin-bottom:20px;
+}
+.total-score-box.fail{background:linear-gradient(135deg,#c62828,#d93025);}
+.total-score-box.pass{background:linear-gradient(135deg,#1b5e20,#2e7d32);}
+.total-score-box .total-label{font-size:13px;opacity:0.9;}
+.total-score-box .total-value{font-size:36px;font-weight:700;margin:4px 0;}
+.total-score-box .total-formula{font-size:11px;opacity:0.8;}
+
+/* Buttons */
+.btn{
+  height:44px;padding:0 20px;border-radius:22px;border:none;font-size:15px;font-weight:600;
+  cursor:pointer;transition:var(--transition);font-family:inherit;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
+}
+.btn:active{transform:scale(0.96);}
+.btn-primary{background:var(--primary);color:#fff;}
+.btn-primary:hover{background:var(--primary-dark);}
+.btn-danger{background:#fff;color:var(--danger);border:2px solid var(--danger);}
+.btn-danger:hover{background:var(--danger-light);}
+.btn-outline{background:#fff;color:var(--primary);border:2px solid var(--primary);}
+.btn-outline:hover{background:var(--primary-light);}
+.btn-block{width:100%;}
+.btn-sm{height:34px;padding:0 14px;font-size:13px;border-radius:17px;}
+
+/* Detail */
+.detail-section{margin-bottom:20px;}
+.detail-section h3{
+  font-size:15px;font-weight:600;margin-bottom:10px;
+  padding-bottom:8px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:6px;
+}
+.detail-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.detail-info-item{background:#fafbfc;padding:10px 14px;border-radius:var(--radius-sm);}
+.detail-info-item .info-label{font-size:12px;color:var(--text-light);}
+.detail-info-item .info-value{font-size:15px;font-weight:500;margin-top:2px;}
+.detail-photos{display:flex;gap:8px;flex-wrap:wrap;}
+.detail-photos img{
+  width:100px;height:100px;border-radius:8px;object-fit:cover;cursor:pointer;
+  border:2px solid var(--border);transition:var(--transition);
+}
+.detail-photos img:hover{border-color:var(--primary);}
+
+/* Lightbox */
+.lightbox{
+  position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:300;display:none;
+  align-items:center;justify-content:center;cursor:pointer;
+}
+.lightbox.show{display:flex;}
+.lightbox img{max-width:95vw;max-height:95vh;object-fit:contain;border-radius:4px;}
+.lightbox .lightbox-close{
+  position:absolute;top:16px;right:16px;color:#fff;
+  background:rgba(255,255,255,0.2);border:none;width:40px;height:40px;
+  border-radius:50%;font-size:22px;cursor:pointer;
+}
+
+/* QR */
+.qr-page{text-align:center;padding:40px 20px;}
+.qr-page h2{font-size:20px;margin-bottom:8px;}
+.qr-page>p{color:var(--text-secondary);margin-bottom:24px;font-size:14px;}
+.qr-container{display:inline-block;background:#fff;padding:20px;border-radius:var(--radius);box-shadow:var(--shadow-hover);}
+.qr-url{margin-top:16px;font-size:13px;color:var(--text-secondary);word-break:break-all;background:var(--bg);padding:10px 16px;border-radius:var(--radius-sm);max-width:400px;margin-left:auto;margin-right:auto;}
+.qr-tips{margin-top:20px;font-size:13px;color:var(--text-light);line-height:1.8;text-align:left;max-width:400px;margin-left:auto;margin-right:auto;}
+
+/* Loading */
+.loading-overlay{
+  position:fixed;inset:0;background:rgba(255,255,255,0.7);z-index:350;display:none;
+  align-items:center;justify-content:center;flex-direction:column;gap:12px;
+}
+.loading-overlay.show{display:flex;}
+.spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin 0.8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* Toast */
+.toast{
+  position:fixed;top:70px;left:50%;transform:translateX(-50%);
+  background:#323232;color:#fff;padding:10px 24px;border-radius:24px;
+  font-size:14px;z-index:400;opacity:0;pointer-events:none;transition:opacity 0.3s ease;
+  white-space:nowrap;
+}
+.toast.show{opacity:1;}
+.toast.success{background:var(--success);}
+.toast.error{background:var(--danger);}
+
+/* Confirm */
+.confirm-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:250;display:none;
+  align-items:center;justify-content:center;
+}
+.confirm-overlay.show{display:flex;}
+.confirm-dialog{
+  background:#fff;border-radius:var(--radius);padding:24px;width:300px;text-align:center;box-shadow:var(--shadow-hover);
+}
+.confirm-dialog h3{margin-bottom:8px;}
+.confirm-dialog p{color:var(--text-secondary);font-size:14px;margin-bottom:20px;}
+.confirm-dialog .confirm-actions{display:flex;gap:12px;}
+.confirm-dialog .confirm-actions .btn{flex:1;}
+
+/* Phase Mgr */
+.phase-list-item{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px;background:#fafbfc;border-radius:var(--radius-sm);margin-bottom:8px;border:1px solid var(--border);
+}
+.phase-list-item .phase-name{font-weight:500;}
+.phase-list-item .phase-actions{display:flex;gap:8px;}
+
+/* Setup */
+.setup-steps{font-size:14px;line-height:1.8;}
+.setup-steps code{background:var(--bg);padding:2px 6px;border-radius:4px;font-size:13px;color:var(--primary);word-break:break-all;}
+
+/* Config banner */
+.config-banner{
+  background:#fff3cd;border:1px solid #ffc107;
+  margin:12px 16px;padding:12px 16px;border-radius:var(--radius-sm);
+  font-size:13px;color:#856404;display:none;
+}
+.config-banner a{color:var(--primary);font-weight:600;}
+
+@media(min-width:768px){
+  .content{max-width:800px;margin:0 auto;}
+  .modal-content{border-radius:var(--radius);max-height:88vh;}
+  .modal-overlay:not(.detail-modal){align-items:center;}
+  .record-list{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;}
+  .fab{right:calc(50% - 370px);}
+}
+@media(min-width:1100px){
+  .record-list{grid-template-columns:repeat(3,1fr);}
+}
+@media print{
+  .header,.search-container,.bottom-nav,.fab,.phase-tabs-container{display:none!important;}
+  body{padding:0;background:#fff;}.content{max-width:100%;}
+  .record-card{break-inside:avoid;box-shadow:none;border:1px solid #ccc;}
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <h1>📋 转底炉培训记录</h1>
+  <button class="header-status" id="headerStatus" onclick="showSetupModal()" title="点击配置云数据库">
+    <span class="dot" id="statusDot"></span>
+    <span id="statusText">本地模式</span>
+  </button>
+</header>
+
+<!-- Phase Tabs -->
+<div class="phase-tabs-container">
+  <div class="phase-tabs" id="phaseTabs">
+    <button class="phase-tab active" data-phase="all" onclick="selectPhase('all')">全部</button>
+  </div>
+  <button class="phase-tab-mgr" onclick="showPhaseManager()" title="管理阶段">⚙</button>
+</div>
+
+<!-- Search -->
+<div class="search-container">
+  <div class="search-box" id="searchBox">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="searchInput" placeholder="搜索学员名称或培训科目..." oninput="handleSearch()">
+    <button class="search-clear" onclick="clearSearch()">✕</button>
+  </div>
+</div>
+
+<!-- Config Banner -->
+<div class="config-banner" id="configBanner">
+  ⚠️ 当前为<b>本地模式</b>，数据仅存储在本设备。如需多人扫码共用数据，请<a href="#" onclick="showSetupModal();return false;">配置云数据库</a>
+</div>
+
+<!-- Stats -->
+<div class="stats-bar" id="statsBar">
+  <div class="stat-chip">📚 总记录：<span class="stat-num" id="statTotal">0</span></div>
+  <div class="stat-chip">👨‍🎓 学员数：<span class="stat-num" id="statStudents">0</span></div>
+  <div class="stat-chip">📂 阶段数：<span class="stat-num" id="statPhases">0</span></div>
+</div>
+
+<!-- Content -->
+<div class="content">
+  <div class="record-list" id="recordList"></div>
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">📝</div><h3>暂无培训记录</h3><p>点击下方 + 按钮添加第一条培训记录</p>
+  </div>
+</div>
+
+<button class="fab" onclick="openAddModal()">+</button>
+
+<nav class="bottom-nav">
+  <button class="nav-item active" data-tab="list" onclick="switchTab('list')">
+    <span class="nav-icon">📋</span><span>培训记录</span>
+  </button>
+  <button class="nav-item" data-tab="add" onclick="openAddModal()">
+    <span class="nav-icon">➕</span><span>添加记录</span>
+  </button>
+  <button class="nav-item" data-tab="qr" onclick="switchTab('qr')">
+    <span class="nav-icon">📱</span><span>二维码</span>
+  </button>
+</nav>
+
+<!-- ===== Add/Edit Modal ===== -->
+<div class="modal-overlay" id="formModalOverlay">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 id="formModalTitle">添加培训记录</h2>
+      <button class="modal-close" onclick="closeFormModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label>所属阶段 <span class="required">*</span></label><select id="fPhase"></select></div>
+      <div class="form-group"><label>培训科目 <span class="required">*</span></label><input type="text" id="fSubject" placeholder="例如：转底炉操作规程"></div>
+      <div class="form-group"><label>培训导师 <span class="required">*</span></label><input type="text" id="fInstructor" placeholder="导师姓名"></div>
+      <div class="form-group"><label>培训学员 <span class="required">*</span></label><input type="text" id="fStudent" placeholder="学员姓名"></div>
+      <div class="form-group"><label>培训日期</label><input type="date" id="fDate"></div>
+
+      <div class="form-group"><label>培训现场照片</label>
+        <div class="photo-upload-area" onclick="document.getElementById('fTrainingPhotos').click()">
+          <div class="upload-icon">📸</div><div class="upload-text">点击上传照片（可多选，自动压缩）</div>
+        </div>
+        <input type="file" id="fTrainingPhotos" accept="image/*" multiple onchange="handlePhotoSelect(this,'training')" style="display:none;">
+        <div class="photo-preview-list" id="preview-training"></div>
+      </div>
+
+      <h3 style="margin:20px 0 14px;font-size:16px;">📝 考评成绩</h3>
+      <p style="font-size:12px;color:var(--text-light);margin-bottom:12px;">合格标准：三项均需达到满分80%（理论≥8，实操≥16，日常作业≥56），否则为未通过</p>
+
+      <div class="score-module">
+        <div class="module-header"><div class="module-title">📖 理论考试</div><div class="module-max">满分 10 分 · 合格≥8</div></div>
+        <div class="score-input-row"><input type="number" id="fTheoryScore" min="0" max="10" step="0.5" placeholder="0-10" oninput="calcTotalScore()"><span>/ 10 分</span></div>
+        <div style="margin-top:10px;">
+          <div class="photo-upload-area" style="padding:10px;" onclick="document.getElementById('fTheoryPhotos').click()"><span style="font-size:13px;">📎 上传理论考试照片</span></div>
+          <input type="file" id="fTheoryPhotos" accept="image/*" multiple onchange="handlePhotoSelect(this,'theory')" style="display:none;">
+          <div class="photo-preview-list" id="preview-theory"></div>
+        </div>
+      </div>
+
+      <div class="score-module">
+        <div class="module-header"><div class="module-title">🔧 实操考试</div><div class="module-max">满分 20 分 · 合格≥16</div></div>
+        <div class="score-input-row"><input type="number" id="fPracticalScore" min="0" max="20" step="0.5" placeholder="0-20" oninput="calcTotalScore()"><span>/ 20 分</span></div>
+        <div style="margin-top:10px;">
+          <div class="photo-upload-area" style="padding:10px;" onclick="document.getElementById('fPracticalPhotos').click()"><span style="font-size:13px;">📎 上传实操考试照片</span></div>
+          <input type="file" id="fPracticalPhotos" accept="image/*" multiple onchange="handlePhotoSelect(this,'practical')" style="display:none;">
+          <div class="photo-preview-list" id="preview-practical"></div>
+        </div>
+      </div>
+
+      <div class="score-module">
+        <div class="module-header"><div class="module-title">📋 日常作业</div><div class="module-max">满分 70 分 · 合格≥56</div></div>
+        <div class="score-input-row"><input type="number" id="fDailyScore" min="0" max="70" step="0.5" placeholder="0-70" oninput="calcTotalScore()"><span>/ 70 分</span></div>
+        <div style="margin-top:10px;">
+          <div class="photo-upload-area" style="padding:10px;" onclick="document.getElementById('fDailyPhotos').click()"><span style="font-size:13px;">📎 上传日常作业照片</span></div>
+          <input type="file" id="fDailyPhotos" accept="image/*" multiple onchange="handlePhotoSelect(this,'daily')" style="display:none;">
+          <div class="photo-preview-list" id="preview-daily"></div>
+        </div>
+      </div>
+
+      <div class="total-score-box" id="totalScoreBox">
+        <div class="total-label">综合成绩（满分 100）</div>
+        <div class="total-value" id="totalScoreDisplay">-</div>
+        <div class="total-formula">理论 + 实操 + 日常作业</div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-block btn-primary" id="formSubmitBtn" onclick="submitForm()">💾 保存记录</button></div>
+  </div>
+</div>
+
+<!-- ===== Detail Modal ===== -->
+<div class="modal-overlay detail-modal" id="detailModalOverlay">
+  <div class="modal-content" style="max-height:92vh;">
+    <div class="modal-header"><h2>📋 培训记录详情</h2><button class="modal-close" onclick="closeDetailModal()">✕</button></div>
+    <div class="modal-body" id="detailModalBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="editFromDetail()">✏️ 编辑</button>
+      <button class="btn btn-danger" onclick="deleteFromDetail()">🗑 删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== QR Page ===== -->
+<div id="qrPage" style="display:none;">
+  <div class="qr-page">
+    <h2>📱 扫码访问培训记录</h2>
+    <div class="qr-container"><div id="qrcode"></div></div>
+    <div class="qr-url" id="qrUrl"></div>
+    <div style="margin-top:18px;">
+      <button class="btn btn-p" onclick="publishLocal()" style="font-size:15px;">📡 生成本地数据版</button>
+    </div>
+    <div class="qr-tips">
+      💡 <b>使用方法：</b><br>
+      <b>方式一（仅查看）：</b>点击「📡 生成本地数据版」→ 下载 data.json → 将 index.html + data.json 一起上传到 <a href="https://gitee.com" target="_blank">Gitee Pages</a> → 用部署后的网址重新生成二维码<br>
+      <b>方式二（可编辑）：</b>点击顶部「本地模式」配置 Supabase 云数据库 → 所有设备扫码后均可查看和编辑
+    </div>
+  </div>
+</div>
+
+<!-- ===== Setup Modal ===== -->
+<div class="modal-overlay" id="setupModalOverlay">
+  <div class="modal-content">
+    <div class="modal-header"><h2>⚙️ 配置云数据库</h2><button class="modal-close" onclick="closeSetupModal()">✕</button></div>
+    <div class="modal-body">
+      <div class="setup-steps">
+        <p>配置 Supabase 云数据库后，<b>所有设备扫码看到的是同一份数据</b>，可共同查看和编辑。</p>
+        <h4 style="margin-top:16px;">📝 步骤：</h4>
+        <ol>
+          <li>打开 <a href="https://supabase.com" target="_blank">supabase.com</a> 注册免费账号</li>
+          <li>创建新项目 → 名称随意 → 密码记好 → Region 选 <b>Asia Pacific</b></li>
+          <li>等约2分钟创建完成 → Settings → API</li>
+          <li>复制 <b>Project URL</b> 和 <b>anon public key</b> 粘贴到下方</li>
+        </ol>
+        <div class="form-group" style="margin-top:18px;"><label>Project URL</label><input type="text" id="setupUrl" placeholder="https://xxxxxxxxxxxx.supabase.co"></div>
+        <div class="form-group"><label>anon public key</label><input type="text" id="setupKey" placeholder="eyJhbGciOiJIUzI1NiIs..."></div>
+        <p style="font-size:12px;color:var(--text-light);">免费额度 500MB，培训记录绰绰有余。首次连接会自动创建数据表。</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="clearSupabaseConfig()">🗑 清除配置</button>
+      <button class="btn btn-primary" onclick="saveSupabaseConfig()" style="flex:1;">💾 保存并连接</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Phase Manager ===== -->
+<div class="modal-overlay" id="phaseMgrOverlay">
+  <div class="modal-content">
+    <div class="modal-header"><h2>📂 管理培训阶段</h2><button class="modal-close" onclick="closePhaseMgr()">✕</button></div>
+    <div class="modal-body">
+      <div id="phaseListContainer"></div>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <input type="text" id="newPhaseName" placeholder="输入新阶段名称" style="flex:1;height:42px;border:2px solid var(--border);border-radius:var(--radius-sm);padding:0 12px;font-size:14px;font-family:inherit;">
+        <button class="btn btn-primary" onclick="addPhase()">➕ 添加</button>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-outline btn-block" onclick="closePhaseMgr()">完成</button></div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()"><button class="lightbox-close">✕</button><img id="lightboxImg" src="" alt="照片"></div>
+
+<!-- Confirm -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-dialog"><h3 id="confirmTitle">确认</h3><p id="confirmMsg"></p>
+    <div class="confirm-actions"><button class="btn btn-outline" onclick="closeConfirm()">取消</button><button class="btn btn-danger" id="confirmOkBtn">确认</button></div>
+  </div>
+</div>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div><div style="color:var(--text-secondary);font-size:14px;">处理中...</div></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+<input type="file" id="importFileInput" accept=".json" style="display:none" onchange="handleImport(event)">
+
+<script>
+// ==================== Supabase Config ====================
+const SUPABASE_URL_KEY = 'supabase_url', SUPABASE_KEY_KEY = 'supabase_anon_key';
+function getSupabaseConfig(){return{url:localStorage.getItem(SUPABASE_URL_KEY)||'',key:localStorage.getItem(SUPABASE_KEY_KEY)||''};}
+function isSupabaseConfigured(){const c=getSupabaseConfig();return!!(c.url&&c.key);}
+let supabase=null;
+function initSupabase(){const c=getSupabaseConfig();if(c.url&&c.key){try{supabase=window.supabase.createClient(c.url,c.key);return true;}catch(e){return false;}}return false;}
+
+// ==================== Local Storage Fallback ====================
+const RECORDS_KEY='tr_records', PHASES_KEY='tr_phases';
+function getLocalRecords(){try{return JSON.parse(localStorage.getItem(RECORDS_KEY)||'[]');}catch{return[];}}
+function saveLocalRecords(arr){localStorage.setItem(RECORDS_KEY,JSON.stringify(arr));}
+function getLocalPhases(){try{return JSON.parse(localStorage.getItem(PHASES_KEY)||'[]');}catch{return[];}}
+function saveLocalPhases(arr){localStorage.setItem(PHASES_KEY,JSON.stringify(arr));}
+function genId(){return Date.now().toString(36)+Math.random().toString(36).substr(2,9);}
+
+// ==================== Data Ops ====================
+async function ensureTable(){
+  if(!supabase)return;
+  try{
+    const{error}=await supabase.from('training_records').select('id').limit(1);
+    if(error&&error.code==='42P01'){
+      await supabase.from('training_records').insert([{subject:'_init_',instructor:'_',student:'_',date:'',phase_id:'_',training_photos:[],theory_score:0,practical_score:0,daily_score:0,total_score:0,theory_photos:[],practical_photos:[],daily_photos:[],created_at:new Date().toISOString()}]);
+      await supabase.from('training_records').delete().eq('subject','_init_');
+    }
+    const{error:e2}=await supabase.from('phases').select('id').limit(1);
+    if(e2&&e2.code==='42P01'){await supabase.from('phases').insert([{name:'_init_',created_at:new Date().toISOString()}]);await supabase.from('phases').delete().eq('name','_init_');}
+  }catch(e){console.error(e);}
+}
+
+async function fetchRecords(){
+  if(supabase){const{data,error}=await supabase.from('training_records').select('*').order('created_at',{ascending:false});if(error){console.error(error);return getLocalRecords();}return(data||[]).filter(r=>r.subject!=='_init_');}
+  return getLocalRecords();
+}
+async function fetchPhases(){
+  if(supabase){const{data,error}=await supabase.from('phases').select('*').order('created_at',{ascending:true});if(error){console.error(error);return getLocalPhases();}return(data||[]).filter(p=>p.name!=='_init_');}
+  return getLocalPhases();
+}
+async function addRecordDB(record){
+  if(supabase){const{data,error}=await supabase.from('training_records').insert([record]).select();if(error){console.error(error);const local=getLocalRecords();record.id=genId();local.unshift(record);saveLocalRecords(local);return record;}return data?.[0]||null;}
+  const local=getLocalRecords();record.id=genId();local.unshift(record);saveLocalRecords(local);return record;
+}
+async function updateRecordDB(id,updates){
+  if(supabase){const{error}=await supabase.from('training_records').update(updates).eq('id',id);if(error){console.error(error);const local=getLocalRecords();const idx=local.findIndex(r=>r.id===id);if(idx>=0){local[idx]={...local[idx],...updates};saveLocalRecords(local);}}return!error;}
+  const local=getLocalRecords();const idx=local.findIndex(r=>r.id===id);if(idx>=0){local[idx]={...local[idx],...updates};saveLocalRecords(local);return true;}return false;
+}
+async function deleteRecordDB(id){
+  if(supabase){const{error}=await supabase.from('training_records').delete().eq('id',id);if(error){console.error(error);const local=getLocalRecords();saveLocalRecords(local.filter(r=>r.id!==id));}return!error;}
+  const local=getLocalRecords();saveLocalRecords(local.filter(r=>r.id!==id));return true;
+}
+async function addPhaseDB(phase){
+  if(supabase){const{data,error}=await supabase.from('phases').insert([phase]).select();if(error){console.error(error);return null;}return data?.[0]||null;}
+  const local=getLocalPhases();phase.id=genId();local.push(phase);saveLocalPhases(local);return phase;
+}
+async function updatePhaseDB(id,updates){
+  if(supabase){const{error}=await supabase.from('phases').update(updates).eq('id',id);return!error;}
+  const local=getLocalPhases();const idx=local.findIndex(p=>p.id===id);if(idx>=0){local[idx]={...local[idx],...updates};saveLocalPhases(local);return true;}return false;
+}
+async function deletePhaseDB(id){
+  if(supabase){const{error}=await supabase.from('phases').delete().eq('id',id);return!error;}
+  const local=getLocalPhases();saveLocalPhases(local.filter(p=>p.id!==id));return true;
+}
+
+// ==================== Global State ====================
+let editingId=null,currentDetailId=null,confirmCallback=null,selectedPhaseId='all';
+let tempPhotos={training:[],theory:[],practical:[],daily:[]};
+let phaseCache=[];
+
+// ==================== Navigation ====================
+function switchTab(tab){
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
+  document.querySelector(`[data-tab="${tab}"]`)?.classList.add('active');
+  const showList=tab==='list';
+  document.getElementById('recordList').parentElement.style.display=showList?'block':'none';
+  document.getElementById('emptyState').style.display='none';
+  document.getElementById('qrPage').style.display=tab==='qr'?'block':'none';
+  document.getElementById('fab').style.display=showList?'flex':'none';
+  document.querySelector('.search-container').style.display=showList?'block':'none';
+  document.querySelector('.stats-bar').style.display=showList?'flex':'none';
+  document.querySelector('.phase-tabs-container').style.display=showList?'flex':'none';
+  if(tab==='list'){refreshPhases();loadRecords();}else if(tab==='qr')generateQR();
+}
+
+// ==================== Phase Management ====================
+async function refreshPhases(){
+  phaseCache=await fetchPhases();
+  renderPhaseTabs();
+}
+function renderPhaseTabs(){
+  const container=document.getElementById('phaseTabs');
+  container.innerHTML=`<button class="phase-tab ${selectedPhaseId==='all'?'active':''}" data-phase="all" onclick="selectPhase('all')">全部</button>`;
+  phaseCache.forEach(p=>{container.innerHTML+=`<button class="phase-tab ${selectedPhaseId===p.id?'active':''}" data-phase="${p.id}" onclick="selectPhase('${p.id}')">${escapeHtml(p.name)}</button>`;});
+  updateStats2();
+}
+function selectPhase(phaseId){selectedPhaseId=phaseId;renderPhaseTabs();loadRecords(document.getElementById('searchInput').value);}
+function showPhaseManager(){renderPhaseManager();document.getElementById('phaseMgrOverlay').classList.add('show');document.body.style.overflow='hidden';}
+function closePhaseMgr(){document.getElementById('phaseMgrOverlay').classList.remove('show');document.body.style.overflow='';refreshPhases();loadRecords(document.getElementById('searchInput').value);}
+function renderPhaseManager(){
+  document.getElementById('phaseListContainer').innerHTML=phaseCache.map(p=>`
+    <div class="phase-list-item"><span class="phase-name">${escapeHtml(p.name)}</span><div class="phase-actions">
+      <button class="btn btn-sm btn-outline" onclick="renamePhase('${p.id}')">✏️</button>
+      <button class="btn btn-sm btn-danger" onclick="deletePhaseConfirm('${p.id}','${escapeHtml(p.name).replace(/'/g,"\\'")}')">🗑</button>
+    </div></div>
+  `).join('')||'<p style="color:var(--text-light);text-align:center;">暂无阶段，请在下方添加</p>';
+}
+async function addPhase(){
+  const name=document.getElementById('newPhaseName').value.trim();if(!name){showToast('请输入阶段名称','error');return;}
+  showLoading(true);
+  const p=await addPhaseDB({name,created_at:new Date().toISOString()});
+  showLoading(false);
+  if(p){phaseCache.push(p);document.getElementById('newPhaseName').value='';renderPhaseManager();showToast('✅ 阶段已添加','success');}
+}
+async function renamePhase(id){
+  const p=phaseCache.find(x=>x.id===id);if(!p)return;
+  const nn=prompt('修改阶段名称：',p.name);if(!nn||!nn.trim())return;
+  showLoading(true);await updatePhaseDB(id,{name:nn.trim()});p.name=nn.trim();showLoading(false);
+  renderPhaseManager();showToast('✅ 阶段已重命名','success');
+}
+function deletePhaseConfirm(id,name){
+  showConfirm('删除阶段',`确定删除「${name}」？该阶段下的记录不会被删除。`,async()=>{
+    showLoading(true);await deletePhaseDB(id);phaseCache=phaseCache.filter(p=>p.id!==id);
+    if(selectedPhaseId===id)selectedPhaseId='all';showLoading(false);
+    renderPhaseManager();refreshPhases();showToast('✅ 阶段已删除','success');
+  });
+}
+
+// ==================== Photo Handling ====================
+function compressImage(file){
+  return new Promise(resolve=>{
+    const reader=new FileReader();
+    reader.onerror=function(){resolve(null);};
+    reader.onload=function(e){
+      const img=new Image();
+      img.onload=function(){
+        try{
+          const canvas=document.createElement('canvas');
+          let w=img.width,h=img.height;
+          if(w>500){h=Math.round(h*500/w);w=500;}
+          canvas.width=w;canvas.height=h;
+          canvas.getContext('2d').drawImage(img,0,0,w,h);
+          resolve(canvas.toDataURL('image/jpeg',0.65));
+        }catch(ex){resolve(null);}
+      };
+      img.onerror=function(){resolve(null);};
+      img.src=e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function handlePhotoSelect(input,key){
+  const files=Array.from(input.files);
+  if(!files.length)return;
+  showLoading(true);
+  Promise.all(files.map(compressImage)).then(results=>{
+    const valid=results.filter(Boolean);
+    if(!tempPhotos[key])tempPhotos[key]=[];
+    tempPhotos[key].push(...valid);
+    renderPhotoPreviews(key);
+    showLoading(false);
+    if(valid.length<files.length)showToast('部分图片压缩失败','error');
+  }).catch(()=>{
+    showLoading(false);
+    showToast('图片处理失败，请重试','error');
+  });
+  input.value='';
+}
+
+function renderPhotoPreviews(key){
+  const container=document.getElementById('preview-'+key);
+  if(!container)return;
+  const photos=tempPhotos[key]||[];
+  container.innerHTML=photos.map((p,i)=>`<div class="photo-preview-item"><img src="${p}" alt="照片${i+1}" onerror="this.parentElement.innerHTML='<div style=width:72px;height:72px;display:flex;align-items:center;justify-content:center;background:#f0f0f0;color:#999;font-size:11px;border-radius:8px;>加载失败</div>'"><button class="remove-photo" onclick="event.stopPropagation();removePhoto('${key}',${i})">✕</button></div>`).join('');
+}
+function removePhoto(key,idx){tempPhotos[key].splice(idx,1);renderPhotoPreviews(key);}
+
+// ==================== Score Calculation ====================
+function calcTotalScore(){
+  const t=parseFloat(document.getElementById('fTheoryScore').value)||0;
+  const p=parseFloat(document.getElementById('fPracticalScore').value)||0;
+  const d=parseFloat(document.getElementById('fDailyScore').value)||0;
+  const total=Math.round((t+p+d)*10)/10;
+  document.getElementById('totalScoreDisplay').textContent=(t||p||d)?total.toFixed(1):'-';
+
+  const box=document.getElementById('totalScoreBox');
+  box.classList.remove('pass','fail');
+  if(t||p||d){
+    const tOk=t>=8,pOk=p>=16,dOk=d>=56;
+    if(tOk&&pOk&&dOk)box.classList.add('pass');else box.classList.add('fail');
+  }
+}
+
+function getVerdictClass(r){
+  const th=r.theory_score,pr=r.practical_score,da=r.daily_score;
+  if(th==null||pr==null||da==null)return'na';
+  return(th>=8&&pr>=16&&da>=56)?'pass':'fail';
+}
+function getVerdictLabel(r){
+  const th=r.theory_score,pr=r.practical_score,da=r.daily_score;
+  if(th==null||pr==null||da==null)return'未评分';
+  return(th>=8&&pr>=16&&da>=56)?'合格':'未通过';
+}
+
+// ==================== List / Search ====================
+async function loadRecords(searchTerm){
+  let records=await fetchRecords();
+  if(searchTerm){const t=searchTerm.toLowerCase();records=records.filter(r=>(r.student||'').toLowerCase().includes(t)||(r.subject||'').toLowerCase().includes(t)||(r.instructor||'').toLowerCase().includes(t));}
+  if(selectedPhaseId!=='all')records=records.filter(r=>r.phase_id===selectedPhaseId);
+  renderList(records);updateStats2();
+}
+function renderList(records){
+  const listEl=document.getElementById('recordList'),emptyEl=document.getElementById('emptyState');
+  if(!records.length){listEl.innerHTML='';emptyEl.style.display='block';}
+  else{
+    emptyEl.style.display='none';
+    listEl.innerHTML=records.map(r=>{
+      const vc=getVerdictClass(r),vl=getVerdictLabel(r);
+      const pn=phaseCache.find(p=>p.id===r.phase_id);
+      const hp=r.training_photos&&Array.isArray(r.training_photos)&&r.training_photos.length>0;
+      return`<div class="record-card" onclick="openDetail('${r.id}')">
+        <div class="card-header"><div class="subject">${escapeHtml(r.subject)}</div>
+          <div class="score-badge ${vc}">${r.total_score!=null?Number(r.total_score).toFixed(1)+'分 '+vl:vl}</div></div>
+        <div class="card-meta">
+          <div class="meta-item">👨‍🎓 ${escapeHtml(r.student)}</div>
+          <div class="meta-item">👨‍🏫 ${escapeHtml(r.instructor)}</div>
+          <div class="meta-item">📅 ${r.date||'未填写'}</div></div>
+        ${pn?`<div style="font-size:11px;color:#5b7ec2;margin-top:6px;">📂 ${escapeHtml(pn.name)}</div>`:''}
+        ${hp?`<div class="card-photos">${r.training_photos.slice(0,5).map(p=>`<img class="thumb" src="${p}" alt="照片" onerror="this.style.display='none'">`).join('')}${r.training_photos.length>5?`<div class="thumb" style="display:flex;align-items:center;justify-content:center;background:#e8eaed;font-size:12px;color:#666;">+${r.training_photos.length-5}</div>`:''}</div>`:''}
+      </div>`;
+    }).join('');
+  }
+}
+async function updateStats2(){
+  const records=await fetchRecords();
+  const recs=selectedPhaseId==='all'?records:records.filter(r=>r.phase_id===selectedPhaseId);
+  document.getElementById('statTotal').textContent=recs.length;
+  document.getElementById('statStudents').textContent=new Set(recs.map(r=>r.student).filter(Boolean)).size;
+  document.getElementById('statPhases').textContent=phaseCache.length;
+}
+
+// ==================== Form Modal ====================
+async function openAddModal(){
+  editingId=null;
+  document.getElementById('formModalTitle').textContent='添加培训记录';
+  document.getElementById('formSubmitBtn').textContent='💾 保存记录';
+  resetForm();populatePhaseSelect();
+  document.getElementById('formModalOverlay').classList.add('show');document.body.style.overflow='hidden';
+}
+function populatePhaseSelect(sid){
+  const sel=document.getElementById('fPhase');
+  sel.innerHTML=phaseCache.map(p=>`<option value="${p.id}" ${p.id===sid?'selected':''}>${escapeHtml(p.name)}</option>`).join('');
+  if(!phaseCache.length)sel.innerHTML='<option value="">请先创建阶段</option>';
+}
+function resetForm(){
+  document.getElementById('fSubject').value='';document.getElementById('fInstructor').value='';
+  document.getElementById('fStudent').value='';document.getElementById('fTheoryScore').value='';
+  document.getElementById('fPracticalScore').value='';document.getElementById('fDailyScore').value='';
+  document.getElementById('totalScoreDisplay').textContent='-';
+  document.getElementById('totalScoreBox').classList.remove('pass','fail');
+  const today=new Date();
+  document.getElementById('fDate').value=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+  tempPhotos={training:[],theory:[],practical:[],daily:[]};
+  ['training','theory','practical','daily'].forEach(k=>renderPhotoPreviews(k));
+}
+function closeFormModal(){document.getElementById('formModalOverlay').classList.remove('show');document.body.style.overflow='';editingId=null;}
+
+async function submitForm(){
+  const phaseId=document.getElementById('fPhase').value;
+  const subject=document.getElementById('fSubject').value.trim();
+  const instructor=document.getElementById('fInstructor').value.trim();
+  const student=document.getElementById('fStudent').value.trim();
+  const date=document.getElementById('fDate').value;
+
+  if(!phaseId){showToast('请选择所属阶段','error');return;}
+  if(!subject){showToast('请输入培训科目','error');return;}
+  if(!instructor){showToast('请输入培训导师','error');return;}
+  if(!student){showToast('请输入培训学员','error');return;}
+
+  const tS=document.getElementById('fTheoryScore').value?parseFloat(document.getElementById('fTheoryScore').value):null;
+  const pS=document.getElementById('fPracticalScore').value?parseFloat(document.getElementById('fPracticalScore').value):null;
+  const dS=document.getElementById('fDailyScore').value?parseFloat(document.getElementById('fDailyScore').value):null;
+
+  for(const[n,v,mx] of [['理论考试',tS,10],['实操考试',pS,20],['日常作业',dS,70]]){
+    if(v!==null&&(isNaN(v)||v<0||v>mx)){showToast(`${n}分数需在0-${mx}之间`,'error');return;}
+  }
+
+  let total=null;
+  if(tS!==null||pS!==null||dS!==null)total=Math.round(((tS||0)+(pS||0)+(dS||0))*10)/10;
+
+  const record={
+    phase_id:phaseId,subject,instructor,student,date,
+    training_photos:[...(tempPhotos.training||[])],
+    theory_score:tS,practical_score:pS,daily_score:dS,total_score:total,
+    theory_photos:[...(tempPhotos.theory||[])],practical_photos:[...(tempPhotos.practical||[])],daily_photos:[...(tempPhotos.daily||[])]
+  };
+
+  showLoading(true);
+  try{
+    if(editingId){await updateRecordDB(editingId,record);showToast('✅ 记录更新成功','success');}
+    else{record.created_at=new Date().toISOString();await addRecordDB(record);showToast('✅ 记录添加成功','success');}
+  }catch(e){showToast('❌ 保存失败','error');}
+  showLoading(false);
+  closeFormModal();loadRecords(document.getElementById('searchInput').value);
+}
+
+// ==================== Detail Modal ====================
+async function openDetail(id){
+  currentDetailId=id;
+  const records=await fetchRecords();const r=records.find(x=>x.id===id);
+  if(!r){showToast('记录不存在','error');return;}
+  const vc=getVerdictClass(r),vl=getVerdictLabel(r);
+  const pn=phaseCache.find(p=>p.id===r.phase_id);
+  const pgs=(photos)=>{
+    if(!photos||!Array.isArray(photos)||!photos.length)return'';
+    return`<div class="detail-photos">${photos.map((p,i)=>`<img src="${p}" alt="照片${i+1}" onclick="event.stopPropagation();openLightbox('${p.replace(/'/g,"\\'")}')" onerror="this.style.display='none'" loading="lazy">`).join('')}</div>`;
+  };
+  document.getElementById('detailModalBody').innerHTML=`
+    <div class="detail-section"><h3>📋 基本信息</h3><div class="detail-info-grid">
+      <div class="detail-info-item"><div class="info-label">培训科目</div><div class="info-value">${escapeHtml(r.subject)}</div></div>
+      <div class="detail-info-item"><div class="info-label">培训学员</div><div class="info-value">${escapeHtml(r.student)}</div></div>
+      <div class="detail-info-item"><div class="info-label">培训导师</div><div class="info-value">${escapeHtml(r.instructor)}</div></div>
+      <div class="detail-info-item"><div class="info-label">培训日期</div><div class="info-value">${r.date||'未填写'}</div></div>
+      <div class="detail-info-item"><div class="info-label">所属阶段</div><div class="info-value">📂 ${pn?escapeHtml(pn.name):'未分类'}</div></div>
+    </div></div>
+    ${pgs(r.training_photos)?`<div class="detail-section"><h3>📸 培训现场照片</h3>${pgs(r.training_photos)}</div>`:''}
+    <div class="detail-section"><h3>📝 考评成绩</h3></div>
+    <div class="score-module"><div class="module-header"><div class="module-title">📖 理论考试</div><div class="module-max">满分 10 分 · 合格≥8</div></div>
+      <div style="font-size:22px;font-weight:700;margin:6px 0;">${r.theory_score!=null?r.theory_score+' 分'+(r.theory_score>=8?' ✅':' ⚠️'):'未评分'}</div>${pgs(r.theory_photos)}</div>
+    <div class="score-module"><div class="module-header"><div class="module-title">🔧 实操考试</div><div class="module-max">满分 20 分 · 合格≥16</div></div>
+      <div style="font-size:22px;font-weight:700;margin:6px 0;">${r.practical_score!=null?r.practical_score+' 分'+(r.practical_score>=16?' ✅':' ⚠️'):'未评分'}</div>${pgs(r.practical_photos)}</div>
+    <div class="score-module"><div class="module-header"><div class="module-title">📋 日常作业</div><div class="module-max">满分 70 分 · 合格≥56</div></div>
+      <div style="font-size:22px;font-weight:700;margin:6px 0;">${r.daily_score!=null?r.daily_score+' 分'+(r.daily_score>=56?' ✅':' ⚠️'):'未评分'}</div>${pgs(r.daily_photos)}</div>
+    <div class="total-score-box ${vc==='pass'?'pass':vc==='fail'?'fail':''}">
+      <div class="total-label">综合成绩（满分 100）</div><div class="total-value">${r.total_score!=null?Number(r.total_score).toFixed(1):'-'}</div>
+      <div class="total-formula">${vl}</div></div>`;
+  document.getElementById('detailModalOverlay').classList.add('show');document.body.style.overflow='hidden';
+}
+function closeDetailModal(){document.getElementById('detailModalOverlay').classList.remove('show');document.body.style.overflow='';currentDetailId=null;}
+async function editFromDetail(){
+  if(!currentDetailId)return;const records=await fetchRecords();const r=records.find(x=>x.id===currentDetailId);if(!r)return;
+  editingId=currentDetailId;
+  document.getElementById('formModalTitle').textContent='编辑培训记录';
+  document.getElementById('formSubmitBtn').textContent='💾 更新记录';
+  populatePhaseSelect(r.phase_id);
+  document.getElementById('fSubject').value=r.subject||'';document.getElementById('fInstructor').value=r.instructor||'';
+  document.getElementById('fStudent').value=r.student||'';document.getElementById('fDate').value=r.date||'';
+  document.getElementById('fTheoryScore').value=r.theory_score!=null?r.theory_score:'';
+  document.getElementById('fPracticalScore').value=r.practical_score!=null?r.practical_score:'';
+  document.getElementById('fDailyScore').value=r.daily_score!=null?r.daily_score:'';
+  tempPhotos={training:[...(r.training_photos||[])],theory:[...(r.theory_photos||[])],practical:[...(r.practical_photos||[])],daily:[...(r.daily_photos||[])]};
+  ['training','theory','practical','daily'].forEach(k=>renderPhotoPreviews(k));calcTotalScore();
+  closeDetailModal();document.getElementById('formModalOverlay').classList.add('show');document.body.style.overflow='hidden';
+}
+function deleteFromDetail(){
+  if(!currentDetailId)return;
+  showConfirm('确认删除','此操作不可撤销，确定要删除这条记录吗？',async()=>{
+    showLoading(true);await deleteRecordDB(currentDetailId);showLoading(false);
+    showToast('✅ 记录已删除','success');closeDetailModal();loadRecords(document.getElementById('searchInput').value);
+  });
+}
+
+// ==================== Search ====================
+function handleSearch(){const v=document.getElementById('searchInput').value;document.getElementById('searchBox').classList.toggle('has-value',!!v);loadRecords(v);}
+function clearSearch(){document.getElementById('searchInput').value='';document.getElementById('searchBox').classList.remove('has-value');loadRecords();}
+
+// ==================== Lightbox ====================
+function openLightbox(src){document.getElementById('lightboxImg').src=src;document.getElementById('lightbox').classList.add('show');document.body.style.overflow='hidden';}
+function closeLightbox(){document.getElementById('lightbox').classList.remove('show');
+  if(!document.getElementById('formModalOverlay').classList.contains('show')&&!document.getElementById('detailModalOverlay').classList.contains('show'))document.body.style.overflow='';}
+
+// ==================== QR Code ====================
+function generateQR(){const c=document.getElementById('qrcode');c.innerHTML='';new QRCode(c,{text:window.location.href,width:220,height:220,colorDark:'#1a73e8',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});document.getElementById('qrUrl').textContent=window.location.href;}
+
+async function publishLocal(){
+  const records=await fetchRecords();
+  const phases=await fetchPhases();
+  const data={phases,records,_hash:simpleHash(JSON.stringify(records)+JSON.stringify(phases))};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='data.json';a.click();
+  showToast('✅ data.json 已下载！与 index.html 一起上传到 Gitee Pages 即可','success');
+}
+function simpleHash(s){let h=0;for(let i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0;}return h.toString(36);}
+
+// ==================== Supabase Setup ====================
+function showSetupModal(){document.getElementById('setupUrl').value=getSupabaseConfig().url;document.getElementById('setupKey').value=getSupabaseConfig().key;document.getElementById('setupModalOverlay').classList.add('show');document.body.style.overflow='hidden';}
+function closeSetupModal(){document.getElementById('setupModalOverlay').classList.remove('show');document.body.style.overflow='';}
+async function saveSupabaseConfig(){
+  const url=document.getElementById('setupUrl').value.trim(),key=document.getElementById('setupKey').value.trim();
+  if(!url||!key){showToast('请填写完整信息','error');return;}
+  localStorage.setItem(SUPABASE_URL_KEY,url);localStorage.setItem(SUPABASE_KEY_KEY,key);
+  initSupabase();await ensureTable();updateStatusUI();closeSetupModal();
+  showToast('✅ 云数据库已连接','success');refreshPhases();loadRecords();
+}
+function clearSupabaseConfig(){
+  showConfirm('清除配置','将切换回本地存储模式，云数据不受影响。确定吗？',()=>{
+    localStorage.removeItem(SUPABASE_URL_KEY);localStorage.removeItem(SUPABASE_KEY_KEY);supabase=null;
+    updateStatusUI();closeSetupModal();showToast('已切换为本地模式','success');refreshPhases();loadRecords();
+  });
+}
+function updateStatusUI(){
+  const dot=document.getElementById('statusDot'),text=document.getElementById('statusText'),banner=document.getElementById('configBanner');
+  if(isSupabaseConfigured()&&supabase){dot.className='dot';text.textContent='云端模式';banner.style.display='none';}
+  else{dot.className='dot offline';text.textContent='本地模式';banner.style.display='block';}
+}
+
+// ==================== Toast / Confirm / Loading ====================
+function showToast(msg,type){const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+(type||'')+' show';clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2500);}
+function showConfirm(title,msg,cb){document.getElementById('confirmTitle').textContent=title;document.getElementById('confirmMsg').textContent=msg;document.getElementById('confirmOverlay').classList.add('show');confirmCallback=cb;document.getElementById('confirmOkBtn').onclick=()=>{closeConfirm();confirmCallback?.();};}
+function closeConfirm(){document.getElementById('confirmOverlay').classList.remove('show');confirmCallback=null;}
+function showLoading(s){document.getElementById('loadingOverlay').classList.toggle('show',s);}
+
+// ==================== Import / Export ====================
+async function exportData(){
+  showLoading(true);const records=await fetchRecords();showLoading(false);
+  const blob=new Blob([JSON.stringify(records,null,2)],{type:'application/json'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=`培训记录备份_${new Date().toISOString().split('T')[0]}.json`;a.click();showToast('✅ 导出成功','success');
+}
+function showImportDialog(){document.getElementById('importFileInput').click();}
+async function handleImport(e){
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const t=await f.text();const recs=JSON.parse(t);if(!Array.isArray(recs))throw new Error('格式错误');
+    showLoading(true);const exist=await fetchRecords();const existIds=new Set(exist.map(r=>r.id));let c=0;
+    for(const r of recs){if(existIds.has(r.id))continue;const{id,created_at,...data}=r;
+      if(supabase)await supabase.from('training_records').insert([{...data,created_at:created_at||new Date().toISOString()}]);
+      else{data.id=genId();data.created_at=created_at||new Date().toISOString();const local=getLocalRecords();local.unshift(data);saveLocalRecords(local);}c++;}
+    showLoading(false);showToast(`✅ 导入 ${c} 条记录`,'success');loadRecords();
+  }catch(x){showLoading(false);showToast('❌ 文件格式错误','error');}e.target.value='';
+}
+
+// ==================== Utility ====================
+function escapeHtml(s){if(!s)return'';const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+// ==================== Event Listeners ====================
+document.getElementById('formModalOverlay').addEventListener('click',function(e){if(e.target===this)closeFormModal();});
+document.getElementById('detailModalOverlay').addEventListener('click',function(e){if(e.target===this)closeDetailModal();});
+document.getElementById('setupModalOverlay').addEventListener('click',function(e){if(e.target===this)closeSetupModal();});
+document.getElementById('phaseMgrOverlay').addEventListener('click',function(e){if(e.target===this)closePhaseMgr();});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;
+  if(document.getElementById('lightbox').classList.contains('show'))closeLightbox();
+  else if(document.getElementById('confirmOverlay').classList.contains('show'))closeConfirm();
+  else if(document.getElementById('formModalOverlay').classList.contains('show'))closeFormModal();
+  else if(document.getElementById('detailModalOverlay').classList.contains('show'))closeDetailModal();
+  else if(document.getElementById('setupModalOverlay').classList.contains('show'))closeSetupModal();
+  else if(document.getElementById('phaseMgrOverlay').classList.contains('show'))closePhaseMgr();
+});
+
+// ==================== Data.json Auto-Load ====================
+async function tryLoadDataJson(){
+  try{
+    const r=await fetch('data.json',{cache:'no-cache'});
+    if(!r.ok)return;
+    const d=await r.json();
+    if(d.phases&&d.phases.length){const local=getLocalPhases();if(!local.length)saveLocalPhases(d.phases);}
+    if(d.records&&d.records.length){
+      const local=getLocalRecords();
+      const pubMap=new Map(d.records.map(r=>[r.id,r]));
+      const merged=[...d.records];
+      for(const lr of local){if(!pubMap.has(lr.id))merged.push(lr);}
+      saveLocalRecords(merged);
+    }
+  }catch(e){/* no data.json found, use local data */}
+}
+
+// ==================== Init ====================
+async function init(){
+  if(document.getElementById('fDate')){const now=new Date();document.getElementById('fDate').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');}
+  initSupabase();if(supabase)await ensureTable();updateStatusUI();
+  await tryLoadDataJson();
+  await refreshPhases();loadRecords();
+
+  // Add header export/import buttons
+  const hd=document.querySelector('.header');
+  if(!document.querySelector('.header-actions')){
+    const div=document.createElement('div');div.className='header-actions';div.style.cssText='display:flex;gap:6px;';
+    div.innerHTML=`<button class="header-status" style="background:rgba(255,255,255,0.15);border:none;cursor:pointer;font-family:inherit;margin-right:6px;" onclick="exportData()" title="导出">📤</button><button class="header-status" style="background:rgba(255,255,255,0.15);border:none;cursor:pointer;font-family:inherit;" onclick="showImportDialog()" title="导入">📥</button>`;
+    hd.appendChild(div);
+  }
+
+  // Realtime subscription
+  if(supabase){
+    supabase.channel('tr-changes')
+      .on('postgres_changes',{event:'*',schema:'public',table:'training_records'},()=>{
+        if(!document.getElementById('formModalOverlay').classList.contains('show')&&!document.getElementById('detailModalOverlay').classList.contains('show'))
+          loadRecords(document.getElementById('searchInput').value);
+      })
+      .on('postgres_changes',{event:'*',schema:'public',table:'phases'},()=>{refreshPhases().then(()=>loadRecords(document.getElementById('searchInput').value));})
+      .subscribe();
+  }
+}
+init();
+
+window.addEventListener('beforeprint',()=>{document.querySelector('.header').style.display='none';document.querySelector('.search-container').style.display='none';document.querySelector('.bottom-nav').style.display='none';document.querySelector('.phase-tabs-container').style.display='none';document.getElementById('fab').style.display='none';});
+window.addEventListener('afterprint',()=>{document.querySelector('.header').style.display='';document.querySelector('.search-container').style.display='';document.querySelector('.bottom-nav').style.display='';document.querySelector('.phase-tabs-container').style.display='';document.getElementById('fab').style.display='';});
+</script>
+</body>
+</html>
